@@ -284,7 +284,7 @@ This failure is expected: the tests were written before the implementation. They
 - `emptyline()` is overridden. By default `cmd.Cmd` **repeats the last command** when you press Enter on an empty line, which would silently send a second `drop`. A test covers this.
 - `completed <id>` with no courses clears the learner's completed courses.
 
-**Decision:** _Pending candidate choice at checkpoint 6._
+**Decision: Accepted.** At checkpoint 6 the candidate first selected "Edited". When asked what to change, they replied "It looks good lets move to next step". No edits were made, so this is recorded as Accepted.
 
 **Verification:**
 - `pytest -q` → **80 passed** (72 + 8 CLI tests).
@@ -301,3 +301,56 @@ This failure is expected: the tests were written before the implementation. They
   Usage: enroll <learner_id>
   ```
 - **Not verified:** interactive (TTY) mode with a real keyboard. Only piped-stdin mode was exercised. Both use the same command handlers; only the prompt and intro text differ.
+
+---
+
+## Entry 9: Step 7, minimal web UI (standard library)
+
+**Activity:** Code generation for a thin HTTP adapter and page, debugging a flaky test, browser verification.
+
+**Prompt:** "It looks good lets move to next step" after checkpoint 6, which approved Step 7: a minimal web UI using only the standard library, per DESIGN §1/§4, documented as a deviation from the brief.
+
+**AI output:**
+- `waitlist/web.py`:
+  - `ThreadingHTTPServer` (subclassed as `WaitlistHTTPServer`).
+  - Routes `GET /`, `GET /state`, `POST /enroll|/drop|/completed`.
+  - Status → HTTP mapping: 200 for success, 400 INVALID_REQUEST, 404 UNKNOWN_LEARNER, 409 for the others.
+  - Bodies over 16 KB are rejected, and the body must be a JSON object.
+  - Learner IDs are trimmed in this adapter, not in the service.
+  - Binds to `127.0.0.1` by default.
+  - A single inline HTML/CSS/JS page. All dynamic text is inserted with `textContent`, never `innerHTML`, so learner IDs and echoed input can't inject markup.
+- Run with `python -m waitlist.web [--host --port]`.
+- `tests/test_web.py`: 10 tests (19 cases) over real HTTP on a port the OS assigns. They cover:
+  - the page is served
+  - the HTTP code mapping and the state
+  - `/completed` promoting a skipped learner
+  - learner ID trimming
+  - 5 kinds of malformed body: 400, with no state change
+  - invalid fields
+  - a bare-string `courses`
+  - an oversized body
+  - unknown paths: 404
+  - **40 simultaneous HTTP enrolls** against capacity 5
+
+**Problem found during verification, then diagnosed and fixed:**
+- **Symptom:** the HTTP concurrency test failed in about 1 of 4 full-suite runs but passed when run on its own. The failed run showed `{'ENROLLED': 5, 'WAITLISTED': <35}`.
+- **Diagnosis:** the captured thread errors showed `ConnectionRefusedError: [WinError 10061]`. Python's `socketserver` default `request_queue_size` is **5**, so a burst of 40 connections overflowed the listen queue and some requests never reached the service. Capacity was never exceeded (still exactly 5 ENROLLED), so the enrollment logic was correct. The fault was in the transport layer.
+- **Fix:**
+  1. `WaitlistHTTPServer.request_queue_size = 128`.
+  2. The test now records transport errors and asserts there are none, rather than letting worker threads die silently.
+  3. Test servers poll with `poll_interval=0.05`, which cut the full suite from about 11 s to about 1.5 s.
+- **Control check:** a throwaway plugin forced the backlog back to 5. The full suite then **failed 12 of 15 runs** (WinError 10061/10053). With the fix it **passed 10 of 10**. This confirms the diagnosis rather than just re-running until green.
+
+**Browser verification (headless Chromium, browser-automation skill):**
+- The page was driven through its own forms: enroll alice, bob, carol; drop alice twice. Results:
+  - Messages shown, in order: `200 ENROLLED` ×2, `200 WAITLISTED … position 1`, `200 DROPPED … Promoted from waitlist: carol`, `409 NOT_ENROLLED`.
+  - Tables after the drops: Enrolled = bob, carol; Waitlist empty; seats "0 of 2 seats open"; 6 learner rows.
+- The screenshot was checked by eye. The layout was fine, but the courses placeholder was clipped. It was shortened, and the hint moved to a `title` tooltip.
+- The console showed a 404 for `/favicon.ico` (confirmed in the server log). It was removed with `<link rel="icon" href="data:,">`. On re-run, the only console entry is the **intended** 409 from the repeated drop.
+
+**Decision:** _Pending candidate choice at checkpoint 7._
+
+**Verification:**
+- `pytest -q` → **97 passed in 1.48s** (80 + 17 web cases).
+- curl smoke against a real server process (`python -m waitlist.web --port 8765`). Every endpoint returned the expected status and body: skip-and-keep showed `"promoted": ["dave"], "skipped": ["carol"]`, a repeated drop gave 409, and a malformed body gave 400.
+- Headless browser run as described above. The server processes were stopped afterwards.

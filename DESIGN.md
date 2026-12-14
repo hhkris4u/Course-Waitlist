@@ -135,6 +135,7 @@ Because of I5, R3 never lets a newcomer jump ahead of an *eligible* waitlisted l
 
 - One `threading.Lock` per service. Every public method, including `snapshot()`, holds it for the whole check-then-act sequence. A command is therefore atomic and other threads never see partial state.
 - The web server uses `ThreadingHTTPServer`, so the lock is exercised by real concurrent requests. The focused concurrency test starts N threads calling `enroll` on a course of capacity C. It asserts exactly C enrolled, N − C waitlisted, no duplicates, and all invariants holding.
+- The web server raises the socket backlog (`request_queue_size`) from the standard-library default of 5 to 128. With the default, a burst of simultaneous clients was refused at the TCP level before reaching the service (WinError 10061). `tests/test_web.py` covers this with 40 concurrent HTTP enrolls.
 - **No persistence.** State lives in process memory and resets on restart. The CLI and the web server each have their own separate instance.
 
 ## 8. Seed data (demo and manual testing)
