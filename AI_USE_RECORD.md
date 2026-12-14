@@ -373,7 +373,7 @@ This failure is expected: the tests were written before the implementation. They
   - **12 limitations and follow-up risks**, grouped as persistence/concurrency, waitlist policy, interfaces and verification gaps
 - Correction to Entry 9: the web test count is 17 cases, not 19 as stated in the checkpoint 7 question. The total of 97 was always correct.
 
-**Decision:** _Pending candidate choice at checkpoint 8._
+**Decision: Accepted** (checkpoint 8, no changes).
 
 **Final verification evidence.** The commands were run exactly as written in the README, with the venv activated:
 ```
@@ -414,7 +414,7 @@ usage: python.exe -m waitlist.web [-h] [--host HOST] [--port PORT]
 | 5b G4 fix | Constructor validation, 17 regression cases | Accepted |
 | 6 CLI | `cmd.Cmd` shell, 8 tests | Selected Edited, then confirmed no changes, so recorded as Accepted |
 | 7 Web UI | Standard-library server and page, 17 cases, backlog fix, browser check | Accepted |
-| 8 Docs | README and limitations | _pending_ |
+| 8 Docs | README and limitations | Accepted |
 
 **What the AI got wrong or missed and corrected itself, with evidence:**
 - The first draft of DESIGN.md had an unclear definition of "skipped".
