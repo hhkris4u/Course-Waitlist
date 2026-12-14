@@ -148,7 +148,7 @@ This failure is expected: the tests were written before the implementation. They
 - Course codes are stripped of surrounding whitespace before they're stored. Learner IDs are **not** stripped: `" alice "` gives `UNKNOWN_LEARNER`. Trimming input is left to the CLI and web layers.
 - `PREREQ_NOT_MET` messages name the missing courses. `ALREADY_WAITLISTED` messages give the learner's queue position.
 
-**Decision:** _Pending candidate choice at checkpoint 4._
+**Decision: Accepted** (checkpoint 4, no changes; the check order and trimming choices were explicitly accepted).
 
 **Verification:**
 1. **The tests weren't changed.** `git diff --stat HEAD -- tests` printed nothing.
@@ -167,7 +167,7 @@ This failure is expected: the tests were written before the implementation. They
    ```
    - Sanity check: the other 48 tests still pass with the same plugin, so the failures come from the missing lock and not from the patch itself.
    - Conclusion: the lock is necessary, and the tests detect its absence.
-5. **Not verified:** the code was only run on Python 3.14.4. It's written to be 3.9-compatible (`typing` generics, no `match`, no `X | Y` type syntax) but was not run on 3.9. This will be listed under Limitations.
+5. **Not verified (Python versions):** the code was only run on Python 3.14.4. It's written to be 3.9-compatible (`typing` generics, no `match`, no `X | Y` type syntax) but was not run on 3.9. This will be listed under Limitations.
 
 **Verification:**
 - Cross-checked by hand: each acceptance criterion maps to a rule or invariant.
@@ -182,3 +182,60 @@ This failure is expected: the tests were written before the implementation. They
 **Verification:**
 - `~/.venvs/course-waitlist/Scripts/python.exe -m pytest --version` printed `pytest 9.2.0`.
 - `git log` shows the Step 1 commit.
+
+---
+
+## Entry 6: Step 5, independent review
+
+**Activity:** Code and test review: tracing each acceptance criterion, mutation testing, gap tests.
+
+**Prompt:** "Accepted" at checkpoint 4, which approved Step 5: review the code and tests against each acceptance criterion, add tests for any gaps found, and propose code changes for the candidate to decide on.
+
+**AI output:**
+
+1. **Traceability from each acceptance criterion to tests.** Every criterion has at least one direct test:
+   - AC1: `test_enroll_succeeds_when_capacity_remains`
+   - AC2: `test_full_course_waitlists_eligible_learner`, plus the duplicate-enroll tests
+   - AC3: `test_drop_promotes_earliest_waitlisted_learner`, `test_successive_drops_promote_in_fifo_order`
+   - AC4: the prerequisite-failure tests, plus the skip-and-keep tests
+   - AC5: all of `test_invalid.py`
+   - AC6: all of the above, plus `test_concurrency.py`
+
+2. **Mutation testing.** A scratch script (outside the repo) copied the project, injected one deliberate bug into `service.py` at a time, and ran pytest. **9/9 mutants were caught.**
+
+   | Mutant | First test to fail |
+   |---|---|
+   | M1 skip-and-*remove* instead of skip-and-keep | `test_ineligible_front_learner_is_skipped_and_keeps_place` |
+   | M2 LIFO instead of FIFO promotion | `test_concurrent_drops_promote_each_waiter_exactly_once_in_fifo_order` |
+   | M3 no eligibility re-check at promotion | `test_ineligible_front_learner_is_skipped_and_keeps_place` |
+   | M4 `set_completed_courses` never promotes | `test_becoming_eligible_while_seat_open_promotes_immediately` |
+   | M5 duplicate waitlist check removed | `test_duplicate_enroll_of_waitlisted_learner_keeps_position` |
+   | M6 capacity off-by-one | `test_concurrent_enrolls_never_exceed_capacity` |
+   | M7 prerequisite check skipped at enroll | `test_prereq_failure_with_seats_available_is_not_enrolled` |
+   | M8 dropping a waitlisted learner reports NOT_ENROLLED | `test_drop_waitlisted_learner_leaves_waitlist_without_promotion` |
+   | M9 bare-string `courses` accepted | `test_set_completed_invalid_courses[CS101]` |
+
+   The script ran with `-x`, so it stopped at the first failure and only that test is listed.
+
+3. **Gap tests added** in `tests/test_review_gaps.py`:
+   - **G1:** a snapshot is a point-in-time copy, and its `learners` mapping is read-only.
+   - **G2:** an eligible waiter who is *ahead of* an ineligible one is promoted, and nobody is reported as skipped. This tests a part of the skip-and-keep rule that wasn't covered before.
+   - **G3:** every `Status` value is produced at least once. Each result has a non-empty message, `ok` matches the status, and `to_dict()` works. This covers AC5's requirement for "clear results".
+   - **G5:** an enrolled learner who later loses eligibility can still drop, and their seat is promoted as normal (R11 together with R6).
+
+4. **G4, a problem found and proposed for a fix (code change; the candidate decides):**
+   - `Offering(prerequisites="CS101")` and `Learner(completed="CS101")` silently turn the string into the character set `{'C','S','1','0'}`.
+   - This makes eligibility silently wrong. The probe showed `{'C','S','1','0'} <= {'C','S','1','0'}`, so the learner is wrongly treated as eligible.
+   - It can't be reached through the service API, because `set_completed_courses` already rejects a bare string. It can only be reached through constructors, meaning seed data and test setup.
+   - Proposed fix: both constructors raise `ValueError` for a bare `str`/`bytes` or for empty or non-string course codes. A regression test would be added.
+
+**Decision:** _Pending candidate choice at checkpoint 5 (review output, and separately whether to apply the G4 fix)._
+
+**Verification:**
+- `pytest -q` → `55 passed` (51 original + 4 gap tests). The original tests are unchanged.
+- G4 was reproduced with:
+  ```
+  Offering.prerequisites = ['0', '1', 'C', 'S']
+  Learner.completed       = ['0', '1', 'C', 'S']
+  x eligible? True (silently true via character sets)
+  ```
