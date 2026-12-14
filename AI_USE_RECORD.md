@@ -255,9 +255,49 @@ This failure is expected: the tests were written before the implementation. They
   - `Offering.__post_init__` and `Learner.__post_init__` now raise `ValueError` for invalid input.
 - DESIGN.md §2 notes the constructor validation.
 
-**Decision:** _Pending candidate choice at checkpoint 5b._
+**Decision: Accepted** (checkpoint 5b, no changes).
 
 **Verification:**
 - `pytest -q` → **72 passed** (55 + 17 new). No earlier test was changed.
 - Probe: `Offering(..., prerequisites='CS101')` → `ValueError: prerequisites must be a collection of non-empty course codes, got 'CS101'`.
 - Mutation check re-run after the refactor: **9/9 mutants still caught**. M9 now targets the shared helper in `models.py`, and the script was updated to find each pattern in either file.
+
+---
+
+## Entry 8: Step 6, interactive CLI and seed data
+
+**Activity:** Code generation for a thin adapter, with adapter tests and a manual smoke test.
+
+**Prompt:** "Accepted" at checkpoint 5b, which approved Step 6: an interactive CLI over `EnrollmentService` with the commands in DESIGN §4, plus the demo data in DESIGN §8.
+
+**AI output:**
+- `waitlist/seed.py`: `demo_service()` with CS201, capacity 2, prerequisite CS101, and learners alice–frank.
+- `waitlist/cli.py`: `WaitlistShell` built on the standard library's `cmd.Cmd`.
+  - Commands: `enroll`, `drop`, `completed`, `status`, `learners`, `help`, `quit`/`exit`/EOF.
+  - Input is split on whitespace, so learner IDs are trimmed here, as agreed at checkpoint 4.
+  - The CLI checks usage and argument counts and prints `[STATUS] message`. It contains no business rules.
+  - In non-interactive mode (piped input) it hides the prompt and intro so transcripts stay clean.
+- `waitlist/__main__.py`: lets you start the CLI with `python -m waitlist`.
+- `tests/test_cli.py` (8 tests): the full flow, the prerequisite failure and the `completed` command, clearing courses, usage errors not reaching the service, unknown commands, the learners table, results matching the service's statuses, and `quit`.
+
+**AI-chosen details worth reviewing:**
+- `emptyline()` is overridden. By default `cmd.Cmd` **repeats the last command** when you press Enter on an empty line, which would silently send a second `drop`. A test covers this.
+- `completed <id>` with no courses clears the learner's completed courses.
+
+**Decision:** _Pending candidate choice at checkpoint 6._
+
+**Verification:**
+- `pytest -q` → **80 passed** (72 + 8 CLI tests).
+- Manual smoke run: piped commands through `python -m waitlist`. Excerpt:
+  ```
+  [UPDATED] carol completed courses set to ['MATH100'].
+  [DROPPED] alice dropped. Promoted from waitlist: dave. Skipped (prerequisites not met, kept in place): carol.
+  Enrolled (2): bob, dave
+  Waitlist (1): 1. carol
+  [UPDATED] carol completed courses set to ['CS101'].
+  [DROPPED] bob dropped. Promoted from waitlist: carol.
+  [NOT_ENROLLED] bob is not enrolled or waitlisted; nothing to drop.
+  [UNKNOWN_LEARNER] Unknown learner 'zoe'.
+  Usage: enroll <learner_id>
+  ```
+- **Not verified:** interactive (TTY) mode with a real keyboard. Only piped-stdin mode was exercised. Both use the same command handlers; only the prompt and intro text differ.
