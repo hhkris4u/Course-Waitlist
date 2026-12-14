@@ -84,6 +84,46 @@ Decision key:
 
 **Decision: Accepted** (checkpoint 2, no changes; R11, the HTTP code mapping and the seed data were explicitly accepted).
 
+---
+
+## Entry 4: Step 3, tests first
+
+**Activity:** Writing tests from the spec, before any implementation exists.
+
+**Prompt:** "Accepted" at checkpoint 2, which approved Step 3: write focused pytest tests from DESIGN.md rules R1–R12 and invariants I1–I6 before writing the implementation.
+
+**AI output:**
+- `pyproject.toml`: pytest config (`pythonpath`, `testpaths`).
+- `tests/conftest.py`:
+  - a `make_service` factory and the `svc2` fixture
+  - an **independent invariant checker** that recomputes eligibility in test code from raw snapshot data
+  - an `assert_rejected_without_change` helper for I6
+- `tests/test_enroll.py` (10 tests): AC1, AC2, AC4, R1–R5, R9.
+- `tests/test_drop_promote.py` (9 tests): AC3, AC4, FIFO order, skip-but-keep-place, R7, R10, R11.
+- `tests/test_invalid.py` (11 functions, 29 cases with parametrisation): AC5, R8, I6, bad IDs, bad course lists, bad capacity, duplicate learner IDs.
+- `tests/test_concurrency.py` (3 tests, each starting all threads at once with a `threading.Barrier`):
+  - 50 enrolls against capacity 10
+  - 20 duplicate enrolls of the same learner
+  - 5 concurrent drops, which must promote exactly the first 5 waiters
+- One design addition:
+  - `Snapshot` now includes `prerequisites` and per-learner `learners` data, so the invariant checker doesn't rely on the service's own eligibility logic.
+  - DESIGN.md §4 was updated to match.
+
+**AI-suggested test choices worth reviewing:**
+- Bad capacity includes `True` and `1.5`. `bool` is a subclass of `int` in Python, so `capacity=True` would otherwise silently mean 1.
+- A bare string passed as `courses` is invalid.
+- Concurrent drops assert the *set* of promoted learners, not the order, because thread scheduling order isn't deterministic. The waitlist that remains is still checked in exact FIFO order.
+
+**Decision:** _Pending candidate choice at checkpoint 3._
+
+**Verification (red phase):**
+```
+$ ~/.venvs/course-waitlist/Scripts/python.exe -m pytest -q
+ImportError while loading conftest 'tests\conftest.py'.
+E   ModuleNotFoundError: No module named 'waitlist'
+```
+This failure is expected: the tests were written before the implementation. They must pass in Step 4 without being weakened.
+
 **Verification:**
 - Cross-checked by hand: each acceptance criterion maps to a rule or invariant.
   - AC1 → R1, R3

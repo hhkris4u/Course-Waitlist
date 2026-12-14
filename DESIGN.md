@@ -54,7 +54,7 @@ Service state:
 | `enroll(learner_id)` | `ENROLLED`, `WAITLISTED`, `ALREADY_ENROLLED`, `ALREADY_WAITLISTED`, `PREREQ_NOT_MET`, `UNKNOWN_LEARNER`, `INVALID_REQUEST` |
 | `drop(learner_id)` | `DROPPED` (with `promoted`/`skipped` filled in), `LEFT_WAITLIST`, `NOT_ENROLLED`, `UNKNOWN_LEARNER`, `INVALID_REQUEST` |
 | `set_completed_courses(learner_id, courses)` | `UPDATED` (with `promoted`/`skipped` filled in), `UNKNOWN_LEARNER`, `INVALID_REQUEST` |
-| `snapshot()` | Read-only, consistent copy of capacity, seats available, the enrolled list and the waitlist in order |
+| `snapshot()` | Read-only, consistent `Snapshot`: `capacity`, `seats_available`, `prerequisites`, `enrolled` (tuple, in the order seats were taken), `waitlist` (tuple, FIFO), `learners` (id → completed courses). The raw learner data lets tests recompute eligibility independently. |
 
 Commands return `Result` values instead of raising exceptions for expected business outcomes. Callers handle every outcome the same way. An unexpected bug still raises.
 

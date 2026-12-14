@@ -1,0 +1,9 @@
+[project]
+name = "course-waitlist"
+version = "0.1.0"
+description = "Enrollment, drop and FIFO waitlist promotion for one course offering (in-memory)."
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
