@@ -320,7 +320,7 @@ This failure is expected: the tests were written before the implementation. They
   - Binds to `127.0.0.1` by default.
   - A single inline HTML/CSS/JS page. All dynamic text is inserted with `textContent`, never `innerHTML`, so learner IDs and echoed input can't inject markup.
 - Run with `python -m waitlist.web [--host --port]`.
-- `tests/test_web.py`: 10 tests (19 cases) over real HTTP on a port the OS assigns. They cover:
+- `tests/test_web.py`: 10 tests (17 cases; checkpoint 7's question wrongly said 19, corrected in Step 8) over real HTTP on a port the OS assigns. They cover:
   - the page is served
   - the HTTP code mapping and the state
   - `/completed` promoting a skipped learner
@@ -348,9 +348,79 @@ This failure is expected: the tests were written before the implementation. They
 - The screenshot was checked by eye. The layout was fine, but the courses placeholder was clipped. It was shortened, and the hint moved to a `title` tooltip.
 - The console showed a 404 for `/favicon.ico` (confirmed in the server log). It was removed with `<link rel="icon" href="data:,">`. On re-run, the only console entry is the **intended** 409 from the repeated drop.
 
-**Decision:** _Pending candidate choice at checkpoint 7._
+**Decision: Accepted** (checkpoint 7, no changes; localhost-only default and the 16 KB body limit were explicitly accepted).
 
 **Verification:**
 - `pytest -q` → **97 passed in 1.48s** (80 + 17 web cases).
 - curl smoke against a real server process (`python -m waitlist.web --port 8765`). Every endpoint returned the expected status and body: skip-and-keep showed `"promoted": ["dave"], "skipped": ["carol"]`, a repeated drop gave 409, and a malformed body gave 400.
 - Headless browser run as described above. The server processes were stopped afterwards.
+
+---
+
+## Entry 10: Step 8, README, limitations, final verification
+
+**Activity:** Documentation, plus a final verification run of the documented commands.
+
+**Prompt:** "Accepted" at checkpoint 7, which approved Step 8: a README with setup, run and test commands and a limitations section, then a final full test run as evidence.
+
+**AI output:**
+- `README.md`, containing:
+  - a map of deliverables to files
+  - the policy summary
+  - venv setup outside OneDrive, for PowerShell and Git Bash
+  - test commands and what each test file covers
+  - how to run the CLI and the web UI, with the web UI's deviation from the brief stated
+  - **12 limitations and follow-up risks**, grouped as persistence/concurrency, waitlist policy, interfaces and verification gaps
+- Correction to Entry 9: the web test count is 17 cases, not 19 as stated in the checkpoint 7 question. The total of 97 was always correct.
+
+**Decision:** _Pending candidate choice at checkpoint 8._
+
+**Final verification evidence.** The commands were run exactly as written in the README, with the venv activated:
+```
+$ python --version
+Python 3.14.4
+$ python -m pytest -v        (cases per file)
+   10 tests/test_enroll.py
+    9 tests/test_drop_promote.py
+   29 tests/test_invalid.py
+    3 tests/test_concurrency.py
+   21 tests/test_review_gaps.py
+    8 tests/test_cli.py
+   17 tests/test_web.py
+============================= 97 passed in 1.44s ==============================
+$ printf 'enroll alice\nenroll bob\nenroll carol\ndrop alice\nstatus\n' | python -m waitlist
+[ENROLLED] alice enrolled.
+[ENROLLED] bob enrolled.
+[WAITLISTED] Course full; carol waitlisted at position 1.
+[DROPPED] alice dropped. Promoted from waitlist: carol.
+CS201 Data Structures | capacity 2 | seats available 0
+Prerequisites: CS101
+Enrolled (2): bob, carol
+Waitlist (0): -
+$ python -m waitlist.web --help
+usage: python.exe -m waitlist.web [-h] [--host HOST] [--port PORT]
+```
+
+## Summary of AI contribution vs. candidate decisions
+
+| Step | AI produced | Candidate decision |
+|---|---|---|
+| Plan | Plan, 17 assumptions, questions | **Edited**: skip-but-keep (not remove), web UI added, venv moved outside OneDrive, checkpoint format |
+| 1 Setup | Repo, venv, record file | Accepted |
+| 2 Design | DESIGN.md (R1–R12, I1–I6) | Accepted |
+| 3 Tests | 51 test cases written before the code | Accepted |
+| 4 Implementation | Service and models | Accepted |
+| 5 Review | Mutation check (9/9 caught), 4 gap tests, G4 finding | Accepted; **chose to apply the G4 fix** |
+| 5b G4 fix | Constructor validation, 17 regression cases | Accepted |
+| 6 CLI | `cmd.Cmd` shell, 8 tests | Selected Edited, then confirmed no changes, so recorded as Accepted |
+| 7 Web UI | Standard-library server and page, 17 cases, backlog fix, browser check | Accepted |
+| 8 Docs | README and limitations | _pending_ |
+
+**What the AI got wrong or missed and corrected itself, with evidence:**
+- The first draft of DESIGN.md had an unclear definition of "skipped".
+- The constructor bare-string bug (G4).
+- The HTTP backlog flakiness, confirmed with a 12/15-failure control.
+- A clipped placeholder and a favicon 404 on the web page.
+- A miscounted test total in the checkpoint 7 question (said 19 web cases; there are 17).
+
+**What the candidate changed:** the ineligible-learner policy (skip-but-keep instead of skip-and-remove), adding a web UI against the AI's scope warning, the venv location, and the checkpoint workflow.
