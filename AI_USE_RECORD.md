@@ -82,7 +82,7 @@ Decision key:
 - Added R11 (prerequisite changes never remove an enrolled learner), which the plan hadn't covered.
 - Added explicit rejection of a bare string for `courses`.
 
-**Decision:** _Pending candidate choice at checkpoint 2._
+**Decision: Accepted** (checkpoint 2, no changes; R11, the HTTP code mapping and the seed data were explicitly accepted).
 
 **Verification:**
 - Cross-checked by hand: each acceptance criterion maps to a rule or invariant.
