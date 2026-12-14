@@ -229,7 +229,7 @@ This failure is expected: the tests were written before the implementation. They
    - It can't be reached through the service API, because `set_completed_courses` already rejects a bare string. It can only be reached through constructors, meaning seed data and test setup.
    - Proposed fix: both constructors raise `ValueError` for a bare `str`/`bytes` or for empty or non-string course codes. A regression test would be added.
 
-**Decision:** _Pending candidate choice at checkpoint 5 (review output, and separately whether to apply the G4 fix)._
+**Decision: Accepted** (checkpoint 5: review output and gap tests kept as is). **G4: candidate chose "Apply fix"**. See Entry 7.
 
 **Verification:**
 - `pytest -q` → `55 passed` (51 original + 4 gap tests). The original tests are unchanged.
@@ -239,3 +239,25 @@ This failure is expected: the tests were written before the implementation. They
   Learner.completed       = ['0', '1', 'C', 'S']
   x eligible? True (silently true via character sets)
   ```
+
+---
+
+## Entry 7: Step 5b, G4 fix (constructor validation)
+
+**Activity:** Bug fix, with the regression test written first.
+
+**Prompt:** At checkpoint 5 the candidate chose "Apply fix (Recommended)" for G4: the constructors must raise `ValueError` for a bare string, or for empty or non-string course codes.
+
+**AI output:**
+- **Red:** 17 regression cases were added to `tests/test_review_gaps.py`. Bad `prerequisites` and bad `completed` values (8 each, including `"CS101"`, `b"CS101"`, `[""]`, `[None]`, `None`, `5`) must raise `ValueError`. Valid lists must be accepted, with whitespace stripped. Before the fix, 17 failed and 4 passed.
+- **Green:**
+  - `normalise_courses` moved from `service.py` to `models.py`, so the two constructors and `set_completed_courses` share one validation rule.
+  - `Offering.__post_init__` and `Learner.__post_init__` now raise `ValueError` for invalid input.
+- DESIGN.md §2 notes the constructor validation.
+
+**Decision:** _Pending candidate choice at checkpoint 5b._
+
+**Verification:**
+- `pytest -q` → **72 passed** (55 + 17 new). No earlier test was changed.
+- Probe: `Offering(..., prerequisites='CS101')` → `ValueError: prerequisites must be a collection of non-empty course codes, got 'CS101'`.
+- Mutation check re-run after the refactor: **9/9 mutants still caught**. M9 now targets the shared helper in `models.py`, and the script was updated to find each pattern in either file.

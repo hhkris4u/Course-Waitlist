@@ -20,6 +20,8 @@ This feature covers enrollment, dropping and FIFO waitlist promotion for **one c
 |---|---|---|
 | `Offering` | `code: str`, `title: str`, `capacity: int`, `prerequisites: frozenset[str]` | Immutable. `capacity >= 1`; checked at construction. |
 | `Learner` | `learner_id: str`, `name: str`, `completed: frozenset[str]` | `completed` is replaced only through `set_completed_courses`. |
+
+Both constructors validate course collections with the same `normalise_courses` helper that `set_completed_courses` uses. A bare string such as `"CS101"`, or an empty or non-string code, raises `ValueError` instead of being silently split into characters (review finding G4).
 | `Status` | enum, see §4 | |
 | `Result` | `status`, `learner_id`, `message`, `promoted: tuple[str, ...]`, `skipped: tuple[str, ...]` | Returned by every command. |
 

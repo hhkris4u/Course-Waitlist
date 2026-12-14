@@ -29,6 +29,29 @@ _SUCCESS = frozenset(
 )
 
 
+def normalise_courses(courses: Any) -> Optional[FrozenSet[str]]:
+    """Return a frozenset of stripped course codes, or None if the input is invalid.
+
+    Shared by the constructors and EnrollmentService.set_completed_courses (G4).
+    """
+    if isinstance(courses, (str, bytes)):
+        return None  # a bare "CS101" must not become {"C", "S", "1", "0"}
+    try:
+        items = list(courses)
+    except TypeError:
+        return None
+    if not all(isinstance(c, str) and c.strip() for c in items):
+        return None
+    return frozenset(c.strip() for c in items)
+
+
+def _require_courses(value: Any, field_name: str) -> FrozenSet[str]:
+    courses = normalise_courses(value)
+    if courses is None:
+        raise ValueError(f"{field_name} must be a collection of non-empty course codes, got {value!r}")
+    return courses
+
+
 @dataclass(frozen=True)
 class Offering:
     code: str
@@ -42,7 +65,9 @@ class Offering:
             raise ValueError(f"capacity must be an int, got {self.capacity!r}")
         if self.capacity < 1:
             raise ValueError(f"capacity must be >= 1, got {self.capacity}")
-        object.__setattr__(self, "prerequisites", frozenset(self.prerequisites))
+        object.__setattr__(
+            self, "prerequisites", _require_courses(self.prerequisites, "prerequisites")
+        )
 
 
 @dataclass(frozen=True)
@@ -52,7 +77,7 @@ class Learner:
     completed: FrozenSet[str] = frozenset()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "completed", frozenset(self.completed))
+        object.__setattr__(self, "completed", _require_courses(self.completed, "completed"))
 
 
 @dataclass(frozen=True)

@@ -65,3 +65,28 @@ def test_enrolled_learner_who_lost_eligibility_can_still_drop(svc2):  # G5, R11 
     assert r.status is Status.DROPPED
     assert r.promoted == ("carol",)
     assert_invariants(svc2)
+
+
+# G4: constructors must not silently split a bare string into characters.
+@pytest.mark.parametrize("bad", ["CS101", b"CS101", [""], ["  "], [None], [1], None, 5])
+def test_offering_rejects_bad_prerequisites(bad):
+    from waitlist.models import Offering
+
+    with pytest.raises(ValueError):
+        Offering(code="CS201", title="DS", capacity=1, prerequisites=bad)
+
+
+@pytest.mark.parametrize("bad", ["CS101", b"CS101", [""], ["  "], [None], [1], None, 5])
+def test_learner_rejects_bad_completed_courses(bad):
+    from waitlist.models import Learner
+
+    with pytest.raises(ValueError):
+        Learner(learner_id="x", name="X", completed=bad)
+
+
+def test_constructors_strip_and_accept_valid_course_lists():
+    from waitlist.models import Learner, Offering
+
+    assert Offering("CS201", "DS", 1, [" CS101 "]).prerequisites == frozenset({"CS101"})
+    assert Learner("x", "X", ("CS101", "MATH100")).completed == frozenset({"CS101", "MATH100"})
+    assert Learner("x", "X").completed == frozenset()

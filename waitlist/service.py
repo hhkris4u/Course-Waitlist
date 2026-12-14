@@ -9,7 +9,7 @@ from collections import OrderedDict
 from types import MappingProxyType
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from waitlist.models import Learner, Offering, Result, Snapshot, Status
+from waitlist.models import Learner, Offering, Result, Snapshot, Status, normalise_courses
 
 
 class EnrollmentService:
@@ -81,7 +81,7 @@ class EnrollmentService:
             error = self._check_learner(learner_id)
             if error:
                 return error
-            normalised = _normalise_courses(courses)
+            normalised = normalise_courses(courses)
             if normalised is None:
                 return Result(
                     Status.INVALID_REQUEST, learner_id,
@@ -158,19 +158,6 @@ class EnrollmentService:
             self._enrolled[candidate] = None
             promoted.append(candidate)
         return tuple(promoted), tuple(skipped)
-
-
-def _normalise_courses(courses: Any):
-    """Return a frozenset of stripped course codes, or None if the input is invalid."""
-    if isinstance(courses, (str, bytes)):
-        return None  # a bare "CS101" must not become {"C", "S", "1", "0"}
-    try:
-        items = list(courses)
-    except TypeError:
-        return None
-    if not all(isinstance(c, str) and c.strip() for c in items):
-        return None
-    return frozenset(c.strip() for c in items)
 
 
 def _promotion_note(promoted: Tuple[str, ...], skipped: Tuple[str, ...]) -> str:
