@@ -114,7 +114,7 @@ Decision key:
 - A bare string passed as `courses` is invalid.
 - Concurrent drops assert the *set* of promoted learners, not the order, because thread scheduling order isn't deterministic. The waitlist that remains is still checked in exact FIFO order.
 
-**Decision:** _Pending candidate choice at checkpoint 3._
+**Decision: Accepted** (checkpoint 3, no changes; the unrequested test choices were explicitly accepted).
 
 **Verification (red phase):**
 ```
@@ -123,6 +123,51 @@ ImportError while loading conftest 'tests\conftest.py'.
 E   ModuleNotFoundError: No module named 'waitlist'
 ```
 This failure is expected: the tests were written before the implementation. They must pass in Step 4 without being weakened.
+
+---
+
+## Entry 5: Step 4, implementation
+
+**Activity:** Code generation against the tests from Step 3, which were frozen.
+
+**Prompt:** "Accepted" at checkpoint 3, which approved Step 4: implement `waitlist/models.py` and `waitlist/service.py` until every test passes, without changing any test.
+
+**AI output:**
+- `waitlist/models.py`:
+  - `Status` enum with an `ok` property.
+  - Frozen dataclasses `Offering` (capacity is validated and `bool` is rejected), `Learner`, `Result` and `Snapshot`, each with a `to_dict()` for the web UI.
+- `waitlist/service.py`: `EnrollmentService`.
+  - One `threading.Lock` is held for the whole of each public method.
+  - Enrolled learners are kept in an ordered `dict` (seat order). The waitlist is an `OrderedDict`.
+  - `_fill_open_seats()` implements the promotion rule in DESIGN §5: the earliest currently eligible waiter gets the seat, and anyone ineligible is skipped but keeps their place.
+  - `_normalise_courses()` rejects a bare string, anything that isn't iterable, and empty or non-string course codes.
+- `waitlist/__init__.py`: public exports.
+
+**Design points the AI chose during implementation:**
+- Duplicate checks happen **before** the prerequisite check. A learner who is enrolled but no longer eligible (R11) therefore gets `ALREADY_ENROLLED`, not `PREREQ_NOT_MET`.
+- Course codes are stripped of surrounding whitespace before they're stored. Learner IDs are **not** stripped: `" alice "` gives `UNKNOWN_LEARNER`. Trimming input is left to the CLI and web layers.
+- `PREREQ_NOT_MET` messages name the missing courses. `ALREADY_WAITLISTED` messages give the learner's queue position.
+
+**Decision:** _Pending candidate choice at checkpoint 4._
+
+**Verification:**
+1. **The tests weren't changed.** `git diff --stat HEAD -- tests` printed nothing.
+2. **Full suite:**
+   ```
+   $ ~/.venvs/course-waitlist/Scripts/python.exe -m pytest -q
+   51 passed in 0.14s
+   ```
+3. **Flakiness:** `tests/test_concurrency.py` was run 30 times in a row and passed 3/3 every time.
+4. **Mutation check (do the concurrency tests actually detect races?).** A throwaway pytest plugin, kept outside the repo, replaced the service lock with a no-op. It also added a 1 ms pause between checking capacity and acting on it, to widen the race window. Results:
+   ```
+   FAILED test_concurrent_enrolls_never_exceed_capacity          -> {ENROLLED: 50} != {ENROLLED: 10, WAITLISTED: 40}
+   FAILED test_concurrent_duplicate_enrolls_create_one_record    -> {ENROLLED: 20} != {ENROLLED: 1, ALREADY_ENROLLED: 19}
+   FAILED test_concurrent_drops_promote_each_waiter_exactly_once_in_fifo_order
+   3 failed
+   ```
+   - Sanity check: the other 48 tests still pass with the same plugin, so the failures come from the missing lock and not from the patch itself.
+   - Conclusion: the lock is necessary, and the tests detect its absence.
+5. **Not verified:** the code was only run on Python 3.14.4. It's written to be 3.9-compatible (`typing` generics, no `match`, no `X | Y` type syntax) but was not run on 3.9. This will be listed under Limitations.
 
 **Verification:**
 - Cross-checked by hand: each acceptance criterion maps to a rule or invariant.
