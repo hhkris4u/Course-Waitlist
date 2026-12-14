@@ -57,7 +57,7 @@ Decision key:
 - `git init`, `.gitignore`, `requirements-dev.txt` (pytest only) and this record file.
 - Created a venv at `~/.venvs/course-waitlist` and installed pytest.
 
-**Decision:** _Pending candidate choice at checkpoint 1._
+**Decision: Accepted** (checkpoint 1, no changes).
 
 **Verification:**
 - `~/.venvs/course-waitlist/Scripts/python.exe -m pytest --version` printed `pytest 9.2.0`.
