@@ -59,6 +59,41 @@ Decision key:
 
 **Decision: Accepted** (checkpoint 1, no changes).
 
+---
+
+## Entry 3: Step 2, design specification
+
+**Activity:** Design and specification, written before any code.
+
+**Prompt:** "Accepted" at checkpoint 1, which approved moving to Step 2 of the plan: write DESIGN.md covering the service boundary, data/API design, invariants, the promotion rule, concurrency/persistence and assumptions, following the decisions in Entry 1.
+
+**AI output:** `DESIGN.md`, containing:
+- Service boundary, with the web UI listed as a documented deviation from the brief.
+- Data model.
+- Rules R1–R12.
+- Service, HTTP and CLI APIs, including the status → HTTP code mapping.
+- Promotion pseudo-code.
+- Invariants I1–I6, with I5 weakened to match skip-and-keep.
+- Lock-based concurrency.
+- Seed data and trade-offs.
+
+**AI self-review before the checkpoint:**
+- Rewrote the "skipped" definition in the pseudo-code, which was unclear in the first draft.
+- Added R11 (prerequisite changes never remove an enrolled learner), which the plan hadn't covered.
+- Added explicit rejection of a bare string for `courses`.
+
+**Decision:** _Pending candidate choice at checkpoint 2._
+
+**Verification:**
+- Cross-checked by hand: each acceptance criterion maps to a rule or invariant.
+  - AC1 → R1, R3
+  - AC2 → R4, R5
+  - AC3 → R6, §5
+  - AC4 → R2, §5
+  - AC5 → R8, I6, invalid-request rules
+  - AC6 → §7 concurrency test
+- Executable verification comes in Step 3: tests will be written from these rules.
+
 **Verification:**
 - `~/.venvs/course-waitlist/Scripts/python.exe -m pytest --version` printed `pytest 9.2.0`.
 - `git log` shows the Step 1 commit.
